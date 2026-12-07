@@ -1,0 +1,34 @@
+@import "tailwindcss";
+
+/* Theme colors come from src/theme/palettes.ts (set as CSS variables at startup). */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-water: var(--water);
+  --color-food: var(--food);
+  --color-protein: var(--protein);
+  --color-sleep: var(--sleep);
+  --color-weight: var(--weight);
+  --color-good: var(--good);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+}
+
+/* Our own pull-to-refresh replaces the browser's (and the iOS rubber-band at the top). */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
+body {
+  @apply bg-bg text-fg antialiased;
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  transition: background-color 0.2s, color 0.2s;
+}
