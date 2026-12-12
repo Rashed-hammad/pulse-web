@@ -22,6 +22,7 @@ src/
   lib/supabase.ts         createClient(VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY)
   lib/dates.ts            todayBeirut, nowTimeBeirut, daysAgo, datesBetween, shortDate, dayLabel,
                           formatPace (sec/km → m:ss), formatMinutes (→ 7h 39m), shortTime
+  lib/media.ts            scaleImage (resize → JPEG), useRecorder (MediaRecorder voice notes, 60 s cap), extFor, formatClock
   hooks/useRangeQuery.ts  7/30/90-day range state + TanStack query for start..today; { previous: true } also fetches the prior period → `prev` (for <Delta>)
   hooks/useWrite.ts       useWrite(table, fn): mutation that invalidates every query key reading that table; run(q) throws supabase errors
   components/Layout.tsx   desktop sidebar + mobile bottom nav, theme toggle, sign out
@@ -32,7 +33,8 @@ src/
   components/forms.tsx    WaterForm, MealForm, WorkoutForm, WeightForm (add when no entry, edit/delete when given one) + row types
   pages/                  Login, Today, Week, Workouts, Food, Water, Sleep, Weight, Chat, Settings
   hooks/useProfile.ts     useProfile() → users row (goals, target weight, sleep goal, height), query key ['profile']
-supabase/functions/pulse-chat/  Edge Function (Deno): verifies session → POSTs to n8n Chat webhook with x-pulse-secret → { reply }.
+supabase/functions/pulse-chat/  Edge Function (Deno): verifies session → POSTs to n8n Chat webhook with x-pulse-secret → { reply, heard? }.
+                        Text = JSON; photo/voice = multipart, file in field `data`.
                         Secrets N8N_CHAT_WEBHOOK_URL, N8N_CHAT_SECRET (server-side only). Deploy + n8n steps in its README.md
 ```
 

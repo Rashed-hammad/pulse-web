@@ -38,3 +38,35 @@ Keep the secret: the same value goes into n8n.
    (the agent's output no longer carries `source`):
    true → **Respond to Webhook** with JSON `{ "reply": {{ JSON.stringify($json.output) }} }`;
    false → the existing Telegram send node.
+
+## Photos and voice notes
+
+The app sends these as multipart to the function. The function checks them (image/* or audio/*, 10 MB max)
+and forwards them to n8n as **multipart/form-data**:
+
+```
+chatInput  caption, or empty for voice notes
+sessionId, user_id, telegram_id, source=web
+type       text | photo | voice
+data       the file (JPEG ≤1600px, or webm/opus from Chrome, m4a/aac from Safari; ≤60 s)
+```
+
+Text-only messages are still sent as JSON (`type: "text"`), so the existing path doesn't change.
+In both cases fields land in `$json.body.*`.
+
+n8n changes:
+
+1. **Webhook**: nothing to change for multipart. Leave "Field Name for Binary Data" empty, so the file
+   arrives as binary property **`data`**, which is the same name Telegram's **Get File** outputs.
+2. **Edit Fields (web)**: keep binary data (the Set node's "Include Binary File" option / include other
+   input fields) and set the same voice/photo flags as the Telegram Set node from `{{ $json.body.type }}`.
+3. **Is Voice? / photo branch**: for web runs, skip **Get File** and go straight into the transcribe node /
+   image analysis node, e.g. an If `{{ $('Webhook').isExecuted }}` before Get File. Both read binary `data`.
+4. **Respond to Webhook**: also return the transcript so the app can show "🎙️ Heard: …":
+   ```
+   {
+     "reply": {{ JSON.stringify($json.output) }},
+     "heard": {{ JSON.stringify($('Transcribe').isExecuted ? $('Transcribe').item.json.text : '') }}
+   }
+   ```
+   (Use your transcribe node's name and output field.)
