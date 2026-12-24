@@ -1,11 +1,11 @@
+import { useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { supabase } from '../lib/supabase';
 import { dayLabel, formatMinutes, shortDate, shortTime } from '../lib/dates';
 import { useRangeQuery } from '../hooks/useRangeQuery';
 import { useProfile } from '../hooks/useProfile';
-import { Card, Delta, Empty, PageHeader, RangeTabs, ShowMore, Stat, Status, useChartStyle, useShowMore } from '../components/ui';
-
-type Night = { date: string; bed_time: string | null; wake_time: string | null; sleep_minutes: number };
+import { AddButton, Card, Delta, Empty, PageHeader, RangeTabs, ShowMore, Stat, Status, rowButton, useChartStyle, useShowMore } from '../components/ui';
+import { SleepForm, type Night } from '../components/forms';
 
 /** Average clock time; bedtimes after midnight count as late (e.g. 01:00 → 25:00). */
 function avgClock(times: (string | null)[], wrapsMidnight: boolean): string | null {
@@ -32,6 +32,7 @@ async function fetchSleep(start: string, end: string) {
 export default function Sleep() {
   const chart = useChartStyle();
   const { days, setDays, data, prev, isLoading, error } = useRangeQuery('sleep', fetchSleep, 7, { previous: true });
+  const [editing, setEditing] = useState<Night | 'new' | null>(null);
   const nights = data ?? [];
   const list = useShowMore(nights);
   const goalMin = useProfile().data?.sleep_goal_min ?? 420;
@@ -56,7 +57,7 @@ export default function Sleep() {
           </div>
 
           <Card title="HOURS PER NIGHT">
-            {chartData.length === 0 ? <Empty>No sleep synced in this period.</Empty> : (
+            {chartData.length === 0 ? <Empty>No sleep in this period.</Empty> : (
               <div className="h-60">
                 <ResponsiveContainer>
                   <BarChart data={chartData}>
@@ -75,16 +76,19 @@ export default function Sleep() {
             {chartData.length > 0 && <p className="mt-2 text-xs text-faint">Bright bars = goal reached. Dashed line = your goal.</p>}
           </Card>
 
-          <Card title="NIGHTS">
+          <Card title="NIGHTS" right={<AddButton onClick={() => setEditing('new')} />}>
             {nights.length === 0 ? <Empty>Nothing yet.</Empty> : (
               <>
               <ul className="divide-y divide-line">
                 {list.visible.map((n) => (
-                  <li key={n.date} className="flex justify-between py-2 text-sm">
-                    <span>{dayLabel(n.date)}</span>
-                    <span className="text-muted">
-                      {shortTime(n.bed_time)} → {shortTime(n.wake_time)} · <span className="text-fg">{formatMinutes(n.sleep_minutes)}</span>
-                    </span>
+                  <li key={n.date}>
+                    <button onClick={() => setEditing(n)} className={`${rowButton} flex justify-between py-2 text-sm`}>
+                      <span>{dayLabel(n.date)}</span>
+                      <span className="text-muted">
+                        {n.bed_time || n.wake_time ? `${shortTime(n.bed_time) || '–'} → ${shortTime(n.wake_time) || '–'} · ` : ''}
+                        <span className="text-fg">{formatMinutes(n.sleep_minutes)}</span>
+                      </span>
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -94,6 +98,7 @@ export default function Sleep() {
           </Card>
         </>
       )}
+      {editing && <SleepForm entry={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} />}
     </div>
   );
 }

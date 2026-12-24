@@ -30,7 +30,7 @@ src/
   components/Toast.tsx    ToastProvider + useToast()(message, { label, run }?) — used for Saved toasts and Undo after delete/quick-add
   components/RichText.tsx minimal Markdown → React (bold, italic, code, lists) for chat replies
   components/Sheet.tsx    Sheet (bottom sheet / dialog), FormSheet (Save + two-tap Delete), Field, inputClass
-  components/forms.tsx    WaterForm, MealForm, WorkoutForm, WeightForm (add when no entry, edit/delete when given one) + row types
+  components/forms.tsx    WaterForm, MealForm, WorkoutForm, WeightForm, SleepForm (add when no entry, edit/delete when given one) + row types
   pages/                  Login, Today, Week, Workouts, Food, Water, Sleep, Weight, Chat, Settings
   hooks/useProfile.ts     useProfile() → users row (goals, target weight, sleep goal, height), query key ['profile']
 supabase/functions/pulse-chat/  Edge Function (Deno): verifies session → POSTs to n8n Chat webhook with x-pulse-secret → { reply, heard? }.
@@ -67,11 +67,12 @@ workouts     id, user_id, date, type, duration_min numeric(6,1), distance_km num
              notes, pace_sec_per_km int GENERATED (duration_min*60/distance_km) — read-only
 meals        id, user_id, date, time, food, calories int, protein_g numeric(5,1)
 daily_energy user_id, date, active_kcal, resting_kcal        PK(user_id, date) — Apple Watch sync, read-only in app
-sleep        user_id, date, bed_time, wake_time, sleep_minutes PK(user_id, date) — Apple Watch sync, read-only in app
+sleep        user_id, date, bed_time, wake_time, sleep_minutes PK(user_id, date) — Apple Watch sync; manual add/edit in app (upsert on (user_id,date))
+             ↑ user_id default added by supabase/sql/2026-12-24_sleep_manual_entry.sql
 weight       user_id, date, weight_kg numeric(5,2)            PK(user_id, date) — one per day, upsert on (user_id,date)
 ```
 
-Writes from the app: water, meals, workouts, weight, and goal columns on users. `user_id` has a default on water, workouts, meals, weight.
+Writes from the app: water, meals, workouts, weight, sleep, and goal columns on users. `user_id` has a default on water, workouts, meals, weight, sleep.
 Don't change the schema or RLS from the app; suggest SQL for the user to run in the Supabase SQL editor instead.
 
 ## Related systems (not in this repo)

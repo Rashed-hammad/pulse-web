@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
-export type Table = 'water' | 'meals' | 'workouts' | 'weight' | 'users';
+export type Table = 'water' | 'meals' | 'workouts' | 'weight' | 'sleep' | 'users';
 
 /** Query keys (prefixes) whose data depends on each table. */
 const AFFECTS: Record<Table, string[]> = {
@@ -8,6 +8,7 @@ const AFFECTS: Record<Table, string[]> = {
   meals: ['today', 'food', 'week'],
   workouts: ['today', 'workouts', 'week'],
   weight: ['today', 'weight', 'week'],
+  sleep: ['today', 'sleep', 'week'],
   users: ['profile', 'today', 'water', 'food', 'week'],
 };
 

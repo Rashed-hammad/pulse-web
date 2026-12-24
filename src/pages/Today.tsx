@@ -7,7 +7,7 @@ import { addDays, dayLabel, formatMinutes, formatPace, longDate, nowTimeBeirut, 
 import { AddButton, Card, Skeleton, rowButton } from '../components/ui';
 import { useToast } from '../components/Toast';
 import { invalidateTable, run, useWrite } from '../hooks/useWrite';
-import { MealForm, WaterForm, WeightForm, WorkoutForm, type Meal, type WeighIn, type Workout } from '../components/forms';
+import { MealForm, SleepForm, WaterForm, WeightForm, WorkoutForm, type Meal, type Night, type WeighIn, type Workout } from '../components/forms';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -19,7 +19,7 @@ async function fetchDay(day: string) {
     supabase.from('meals').select('id, date, time, food, calories, protein_g').eq('date', day).order('time'),
     supabase.from('workouts').select('id, date, type, duration_min, distance_km, calories, pace_sec_per_km, notes').eq('date', day),
     supabase.from('daily_energy').select('active_kcal, resting_kcal').eq('date', day).maybeSingle(),
-    supabase.from('sleep').select('bed_time, wake_time, sleep_minutes').eq('date', day).maybeSingle(),
+    supabase.from('sleep').select('date, bed_time, wake_time, sleep_minutes').eq('date', day).maybeSingle(),
     // Latest two weigh-ins up to this day: the current one and the one before it (for the change).
     supabase.from('weight').select('date, weight_kg').lte('date', day).order('date', { ascending: false }).limit(2),
   ]);
@@ -32,7 +32,7 @@ async function fetchDay(day: string) {
     meals: (meals.data ?? []) as Meal[],
     workouts: (workouts.data ?? []) as Workout[],
     energy: energy.data,
-    sleep: sleep.data,
+    sleep: sleep.data as Night | null,
     weighIns: (weight.data ?? []).map((r) => ({ date: r.date as string, kg: Number(r.weight_kg) })) as WeighIn[],
   };
 }
@@ -61,6 +61,7 @@ type SheetState =
   | { kind: 'meal'; entry?: Meal }
   | { kind: 'workout'; entry?: Workout }
   | { kind: 'weight'; entry?: WeighIn }
+  | { kind: 'sleep'; entry?: Night }
   | null;
 
 export default function Today() {
@@ -191,11 +192,15 @@ export default function Today() {
           <Bar value={protein} goal={goals.protein_goal_g} color="bg-protein" />
         </Card>
 
-        <Card title={isToday ? "LAST NIGHT'S SLEEP" : 'SLEEP'} to="/sleep">
+        <Card
+          title={isToday ? "LAST NIGHT'S SLEEP" : 'SLEEP'}
+          to="/sleep"
+          right={<AddButton label={sleep ? 'Edit' : 'Log'} onClick={() => setSheet({ kind: 'sleep', entry: sleep ?? undefined })} />}
+        >
           {sleep ? (
             <>
               <div className="text-3xl font-bold">{formatMinutes(sleep.sleep_minutes)}</div>
-              <p className="text-muted mt-1">{shortTime(sleep.bed_time)} → {shortTime(sleep.wake_time)}</p>
+              {(sleep.bed_time || sleep.wake_time) && <p className="text-muted mt-1">{shortTime(sleep.bed_time) || '–'} → {shortTime(sleep.wake_time) || '–'}</p>}
             </>
           ) : (
             <p className="text-muted">{isToday ? 'Not synced yet' : 'No sleep data'}</p>
@@ -275,6 +280,7 @@ export default function Today() {
       {sheet?.kind === 'meal' && <MealForm entry={sheet.entry} defaultDate={day} onClose={close} />}
       {sheet?.kind === 'workout' && <WorkoutForm entry={sheet.entry} defaultDate={day} onClose={close} />}
       {sheet?.kind === 'weight' && <WeightForm entry={sheet.entry} defaultDate={day} onClose={close} />}
+      {sheet?.kind === 'sleep' && <SleepForm entry={sheet.entry} defaultDate={day} onClose={close} />}
     </div>
   );
 }

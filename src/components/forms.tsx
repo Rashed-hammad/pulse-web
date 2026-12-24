@@ -13,6 +13,7 @@ export type Workout = {
   calories: number | null; pace_sec_per_km?: number | null; notes: string | null;
 };
 export type WeighIn = { date: string; kg: number };
+export type Night = { date: string; bed_time: string | null; wake_time: string | null; sleep_minutes: number };
 
 type FormProps<T> = { entry?: T; defaultDate?: string; onClose: () => void };
 
@@ -282,6 +283,81 @@ export function WeightForm({ entry, defaultDate, onClose }: FormProps<WeighIn>) 
         <Field label="Weight (kg)" type="number" inputMode="decimal" min={1} step={0.01} required autoFocus={!entry} {...bind('kg')} />
       </div>
       <p className="text-xs text-faint">One weigh-in per day: saving replaces any existing one on that date.</p>
+    </FormSheet>
+  );
+}
+
+// ── Sleep ────────────────────────────────────────────────────────────────
+
+/** Minutes from bed to wake, crossing midnight when wake is earlier than bed. */
+function minutesBetween(bed: string, wake: string): number | null {
+  if (!bed || !wake) return null;
+  const [bh, bm] = bed.split(':').map(Number);
+  const [wh, wm] = wake.split(':').map(Number);
+  const d = wh * 60 + wm - (bh * 60 + bm);
+  return d <= 0 ? d + 1440 : d;
+}
+
+export function SleepForm({ entry, defaultDate, onClose }: FormProps<Night>) {
+  const { f, bind, set } = useFields({
+    date: entry?.date ?? defaultDate ?? todayBeirut(),
+    bed: shortTime(entry?.bed_time),
+    wake: shortTime(entry?.wake_time),
+    hours: entry ? String(Math.floor(entry.sleep_minutes / 60)) : '',
+    mins: entry ? String(entry.sleep_minutes % 60) : '',
+  });
+  // Changing bed/wake time recalculates the duration; the duration can still be adjusted by hand afterwards.
+  const setTime = (k: 'bed' | 'wake') => (e: ChangeEvent<HTMLInputElement>) => {
+    set(k, e.target.value);
+    const m = minutesBetween(k === 'bed' ? e.target.value : f.bed, k === 'wake' ? e.target.value : f.wake);
+    if (m != null) { set('hours', String(Math.floor(m / 60))); set('mins', String(m % 60)); }
+  };
+
+  type V = { date: string; bed_time: string | null; wake_time: string | null; sleep_minutes: number };
+  // One row per night: upsert on (user_id, date). If the date was changed, remove the old row.
+  const save = useWrite<V>('sleep', async (v) => {
+    await run(supabase.from('sleep').upsert(v, { onConflict: 'user_id,date' }));
+    if (entry && entry.date !== v.date) await run(supabase.from('sleep').delete().eq('date', entry.date));
+  });
+  const del = useDeleteWithUndo('sleep', 'Sleep',
+    () => run(supabase.from('sleep').delete().eq('date', entry!.date)),
+    () => run(supabase.from('sleep').upsert(
+      { date: entry!.date, bed_time: entry!.bed_time, wake_time: entry!.wake_time, sleep_minutes: entry!.sleep_minutes },
+      { onConflict: 'user_id,date' },
+    )),
+    onClose);
+  const { invalid, submit } = useSubmit(save.mutate, onClose, entry ? 'Sleep updated' : 'Sleep saved');
+
+  const h = num(f.hours) ?? 0;
+  const m = num(f.mins) ?? 0;
+  const total = Math.round(h * 60 + m);
+  const timeInput = (k: 'bed' | 'wake') => ({ value: f[k], onChange: setTime(k) });
+  return (
+    <FormSheet
+      title={entry ? 'Edit sleep' : 'Add sleep'}
+      onClose={onClose}
+      saving={save.isPending}
+      error={invalid ?? errorText(save.error ?? del.error)}
+      onSubmit={() => submit(
+        !f.date ? 'Pick a date.'
+          : !Number.isFinite(h) || !Number.isFinite(m) || h < 0 || m < 0 || m >= 60 ? 'Enter hours and minutes (0–59).'
+          : total <= 0 || total > 1440 ? 'Duration must be between 1 min and 24 h.'
+          : null,
+        () => ({ date: f.date, bed_time: f.bed || null, wake_time: f.wake || null, sleep_minutes: total }),
+      )}
+      onDelete={entry && del.run}
+      deleting={del.isPending}
+    >
+      <Field label="Woke up on" type="date" required {...bind('date')} />
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Bedtime" type="time" {...timeInput('bed')} />
+        <Field label="Wake-up" type="time" {...timeInput('wake')} />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Hours slept" type="number" inputMode="numeric" min={0} max={24} step={1} required {...bind('hours')} />
+        <Field label="Minutes" type="number" inputMode="numeric" min={0} max={59} step={1} {...bind('mins')} />
+      </div>
+      <p className="text-xs text-faint">Duration fills in from the times; adjust it if you were awake in between. One entry per night.</p>
     </FormSheet>
   );
 }
